@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ultron Safe</title>
+<style>
+  body { font: 15px/1.4 system-ui, sans-serif; margin: 0; background: #111; color: #eee; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px; }
+  #log { min-height: 60vh; white-space: pre-wrap; }
+  .you { color: #8fd3ff; } .say { color: #eee; } .tool { color: #aaa; font-size: 13px; }
+  .approval { border: 1px solid #e0a040; background: #2a2010; padding: 12px; border-radius: 8px; margin: 12px 0; }
+  .approval pre { background: #000; padding: 8px; overflow: auto; }
+  button { font: inherit; padding: 6px 14px; margin-right: 8px; border-radius: 6px; border: 0; cursor: pointer; }
+  .allow { background: #3a8f4f; color: #fff; } .deny { background: #7a3030; color: #fff; }
+  form { display: flex; gap: 8px; position: sticky; bottom: 0; background: #111; padding: 8px 0; }
+  input { flex: 1; font: inherit; padding: 8px; background: #1c1c1c; color: #eee; border: 1px solid #333; border-radius: 6px; }
+</style>
+</head>
+<body>
+<main>
+  <h2>Ultron Safe</h2>
+  <p class="tool">Runs on this PC. Every action waits for your approval. Use the mic or type.</p>
+  <div id="log"></div>
+  <form id="form">
+    <button type="button" id="mic" title="Speak">🎤</button>
+    <input id="text" autocomplete="off" placeholder="Ask something…">
+    <button type="submit">Send</button>
+  </form>
+</main>
+<script>
+const log = document.getElementById('log');
+let session = null, cursor = 0, polling = false;
+
+function line(cls, text) {
+  const d = document.createElement('div');
+  d.className = cls;
+  d.textContent = text;
+  log.appendChild(d);
+  window.scrollTo(0, document.body.scrollHeight);
+}
+
+function showApproval(ev) {
+  const box = document.createElement('div');
+  box.className = 'approval';
+  const title = document.createElement('div');
+  title.textContent = 'Approve this action?';
+  const pre = document.createElement('pre');
+  pre.textContent = ev.description;
+  const allow = Object.assign(document.createElement('button'), { className: 'allow', textContent: 'Allow' });
+  const deny = Object.assign(document.createElement('button'), { className: 'deny', textContent: 'Deny' });
+  const decide = async allowIt => {
+    allow.disabled = deny.disabled = true;
+    box.remove();
+    await fetch('/api/approve', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ session, id: ev.id, allow: allowIt }) });
+    line('tool', allowIt ? 'Allowed.' : 'Denied.');
+  };
+  allow.onclick = () => decide(true);
+  deny.onclick = () => decide(false);
+  box.append(title, pre, allow, deny);
+  log.appendChild(box);
+  window.scrollTo(0, document.body.scrollHeight);
+}
+
+function render(ev) {
+  switch (ev.type) {
+    case 'say': line('say', ev.text); break;
+    case 'approval': showApproval(ev); break;
+    case 'result': line('tool', 'Result: ' + JSON.stringify(ev.result).slice(0, 800)); break;
+    case 'denied': line('tool', 'Denied: ' + ev.tool); break;
+    case 'error': line('tool', 'Error: ' + ev.text); break;
+  }
+}
+
+async function poll() {
+  if (polling || !session) return;
+  polling = true;
+  try {
+    const res = await fetch(`/api/events?session=${encodeURIComponent(session)}&from=${cursor}`);
+    const data = await res.json();
+    data.events.forEach(render);
+    cursor = data.next;
+  } finally { polling = false; }
+}
+setInterval(poll, 400);
+
+document.getElementById('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const input = document.getElementById('text');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  line('you', 'You: ' + text);
+  const res = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ text, session }) });
+  const data = await res.json();
+  if (!res.ok) return line('tool', 'Error: ' + data.error);
+  if (session !== data.session) { session = data.session; cursor = 0; }
+});
+
+// Speech input uses the browser's built-in recognizer, so audio is handled by the browser, not a server.
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+const mic = document.getElementById('mic');
+if (Rec) {
+  const rec = new Rec();
+  rec.lang = 'en-US';
+  rec.onresult = e => { document.getElementById('text').value = e.results[0][0].transcript; };
+  mic.onclick = () => rec.start();
+} else {
+  mic.disabled = true;
+  mic.title = 'Speech input needs Chrome or Edge';
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "ultron-safe",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A local assistant for Windows where every action needs the user's approval",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
