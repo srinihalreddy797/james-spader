@@ -9,7 +9,7 @@ export function assertLocalHost(host) {
   return url.origin;
 }
 
-export function makeOllama({ model = 'gemma3:4b', host = DEFAULT_HOST, fetchImpl = fetch, timeoutMs = 180_000 } = {}) {
+export function makeOllama({ model = 'gemma3:12b', host = DEFAULT_HOST, fetchImpl = fetch, timeoutMs = 180_000 } = {}) {
   const origin = assertLocalHost(host);
   return async function askModel(messages) {
     const res = await fetchImpl(`${origin}/api/chat`, {
