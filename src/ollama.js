@@ -37,5 +37,6 @@ Tools:
 - list_folder {"path": "subfolder"}: list the files and folders in a folder. Use "." for the top folder.
 - read_file {"path": "relative/path.txt"}: read a text file in the allowed folder. Only use a file name you have seen in a list.
 - run_powershell {"command": "..."}: run a PowerShell command. The user must approve it first.
+  Example, for free space on C:: {"tool": "run_powershell", "args": {"command": "Get-PSDrive C"}}
 Tool results arrive as "TOOL RESULT: ...". If the user denies an action, do not retry it; explain instead.
 Only state facts that appear in a TOOL RESULT. Never guess a number, file name or output. If a result is empty or has an error, say so and do not fill in an answer.`;

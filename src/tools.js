@@ -39,6 +39,11 @@ export function makeFileTools({ root }) {
 export function makePowerShellTool({ runner = runPowerShell } = {}) {
   return {
     run_powershell: {
+      check(args) {
+        if (typeof args.command !== 'string' || !args.command.trim()) {
+          throw new Error('run_powershell needs a "command" argument, for example {"command": "Get-PSDrive C"}');
+        }
+      },
       describe: args => `Run this PowerShell command:\n${args.command}`,
       async run(args) {
         const command = String(args.command || '').trim();

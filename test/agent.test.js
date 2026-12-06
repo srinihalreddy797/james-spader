@@ -90,6 +90,20 @@ test('list_folder lists entries and stays inside the allowed folder', async () =
   await assert.rejects(tools.list_folder.run({ path: '..' }), /outside the allowed folder/);
 });
 
+test('a tool call with a missing argument never asks for approval', async () => {
+  const { makePowerShellTool } = await import('../src/tools.js');
+  const tools = makePowerShellTool({ runner: async () => ({ ok: true, stdout: 'x', stderr: '' }) });
+  let asked = false;
+  const result = await runTurn({
+    userText: 'go', history: [],
+    askModel: script(['{"tool":"run_powershell","args":{}}', '{"say":"need a command"}']),
+    tools,
+    approve: async () => { asked = true; return true; },
+  });
+  assert.equal(asked, false);
+  assert.equal(result.answer, 'need a command');
+});
+
 test('an empty PowerShell result says there is no output', async () => {
   const { makePowerShellTool } = await import('../src/tools.js');
   const tool = makePowerShellTool({ runner: async () => ({ ok: true, exitCode: 0, stdout: '', stderr: '' }) });
