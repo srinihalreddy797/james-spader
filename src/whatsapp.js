@@ -17,11 +17,8 @@ export function whatsappLink(digits, text) {
   return `whatsapp://send?phone=${digits}&text=${encodeURIComponent(text)}`;
 }
 
-const OPEN_LINK = `Start-Process $env:ULTRON_ARG_LINK; "opened"`;
-
-// Brings WhatsApp to the front (pressing Allow in the browser puts the browser in front), then
-// presses Enter only if the window in front really is WhatsApp, so the keypress can't land elsewhere.
-const SEND_IF_WHATSAPP = `
+// Win32 calls shared by both steps: find the window in front, and switch focus back to it afterwards.
+const WIN_API = `
 Add-Type @"
 using System; using System.Runtime.InteropServices;
 public static class UltronWin {
@@ -32,20 +29,38 @@ public static class UltronWin {
   [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
 }
 "@
+# Windows only lets a background process take focus right after a key event; a lone Alt tap allows it.
+function Focus($h) {
+  [UltronWin]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero)
+  [UltronWin]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
+  [UltronWin]::SetForegroundWindow($h) | Out-Null
+}
+$prev = [UltronWin]::GetForegroundWindow()
+`;
+
+// Opens the chat, waits for WhatsApp to load it, then returns focus to the window the user was in.
+const OPEN_LINK = WIN_API + `
+Start-Process $env:ULTRON_ARG_LINK
+Start-Sleep -Milliseconds 2500
+Focus $prev
+"opened"`;
+
+// Brings WhatsApp to the front (pressing Allow in the browser puts the browser in front), then
+// presses Enter only if the window in front really is WhatsApp, so the keypress can't land elsewhere.
+const SEND_IF_WHATSAPP = WIN_API + `
 $wa = Get-Process | Where-Object { $_.ProcessName -match 'WhatsApp' -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1
 if (-not $wa) { "NOT_WHATSAPP:WhatsApp is not open"; exit }
 [UltronWin]::ShowWindow($wa.MainWindowHandle, 9) | Out-Null
-# Windows only lets a background process take focus right after a key event; a lone Alt tap allows it.
-[UltronWin]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero)
-[UltronWin]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
-[UltronWin]::SetForegroundWindow($wa.MainWindowHandle) | Out-Null
+Focus $wa.MainWindowHandle
 Start-Sleep -Milliseconds 600
 $procId = 0
 [UltronWin]::GetWindowThreadProcessId([UltronWin]::GetForegroundWindow(), [ref]$procId) | Out-Null
 $name = (Get-Process -Id $procId).ProcessName
-if ($name -notmatch 'WhatsApp') { "NOT_WHATSAPP:" + $name; exit }
+if ($name -notmatch 'WhatsApp') { Focus $prev; "NOT_WHATSAPP:" + $name; exit }
 Add-Type -AssemblyName System.Windows.Forms
 [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+Start-Sleep -Milliseconds 300
+Focus $prev
 "sent"`;
 
 export function makeWhatsAppTools({ contactsFile, ps = runPs }) {
@@ -102,7 +117,7 @@ export function makeWhatsAppTools({ contactsFile, ps = runPs }) {
     },
 
     whatsapp_send: {
-      describe: () => 'SEND the WhatsApp message now (brings WhatsApp to the front, then presses Enter only if it is in front)',
+      describe: () => 'SEND the WhatsApp message now. WhatsApp comes to the front for about a second, then you are switched back',
       async run() {
         const r = await ps(SEND_IF_WHATSAPP);
         if (r.stdout.startsWith('NOT_WHATSAPP')) {
