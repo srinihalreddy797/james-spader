@@ -214,6 +214,11 @@ def hotkey_loop(events):
             events.put("hotkey")
 
 
+# Shared with the tray app: it puts "hotkey" here for its Talk menu item and sets stop to quit.
+presses = queue.Queue()
+stop = threading.Event()
+
+
 def main():
     global stt
     print(f"Loading speech recognition ({STT_MODEL})...", flush=True)
@@ -222,7 +227,6 @@ def main():
     if http("GET", f"{CHAT}/api/events?session=none")[0] == 0:
         print("Warning: the chat server isn't running yet. Start it with npm start.", flush=True)
 
-    presses = queue.Queue()
     threading.Thread(target=hotkey_loop, args=(presses,), daemon=True).start()
     time.sleep(0.3)
     if not presses.empty() and presses.get() == "taken":
@@ -230,7 +234,7 @@ def main():
 
     print(f"Ready. Press Ctrl+Alt+{HOTKEY} in any window and speak. Ctrl+C here to quit.", flush=True)
     speak("Ready.")
-    while True:
+    while not stop.is_set():
         try:
             # A timeout keeps Ctrl+C working; a plain blocking get() ignores it on Windows.
             if presses.get(timeout=0.5) != "hotkey":

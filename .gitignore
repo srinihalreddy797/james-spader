@@ -6,3 +6,5 @@ node_modules/
 voice/sample.wav
 __pycache__/
 contacts.json
+logs/
+voice/ultron.ico

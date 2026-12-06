@@ -52,3 +52,16 @@ Press **Ctrl+Alt+7** in any app (change it with `$env:ULTRON_HOTKEY = "U"` for C
 For an action, it reads the action and you say **"approve"** or **"deny"**. Only "approve" or "allow"
 approves; "yes", silence, or anything unclear counts as deny, and any "no"/"don't"/"deny" wins.
 Speech recognition runs locally with faster-whisper.
+
+## Run it as an app (no terminal windows)
+
+Once the voice setup is done, run this once from the project folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install-app.ps1
+```
+
+It puts an **Ultron** icon on your Desktop and starts Ultron when you sign in to Windows
+(add `-NoAutoStart` to skip that, or `-Remove` to undo). Ultron then runs in the background with an
+icon next to the clock: click it to talk, or right-click for the chat page, logs, and Quit.
+Logs are in the `logs` folder.
