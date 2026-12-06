@@ -58,3 +58,31 @@ test('save_contact stores the number with its country code', async () => {
   await tools.save_contact.run({ name: 'Mom', number: '+91 98123 45678' });
   assert.deepEqual(JSON.parse(await fs.readFile(contactsFile, 'utf8')), { Mom: '+919812345678' });
 });
+
+test('WhatsApp search passes name and text as data and returns a screenshot', async () => {
+  const calls = [];
+  const tools = makeWhatsAppTools({
+    contactsFile: await tmpContacts(),
+    ps: async (script, env) => { calls.push({ script, env }); await fs.writeFile(env.ULTRON_ARG_OUT, 'jpg'); return { ok: true, stdout: 'typed' }; },
+  });
+  const args = { name: 'Rahul"; Remove-Item C:\\', text: 'hi' };
+  assert.match(tools.whatsapp_open_chat.describe(args), /NOT be sent yet.*wrong one:\nhi$/s);
+  const r = await tools.whatsapp_open_chat.run(args);
+  assert.equal(calls[0].env.ULTRON_ARG_NAME, args.name);
+  assert.ok(!calls[0].script.includes('Remove-Item'));
+  assert.equal(r.image, Buffer.from('jpg').toString('base64'));
+  assert.match(r.note, /NOT sent/);
+});
+
+test('WhatsApp search stops if another window takes focus', async () => {
+  const tools = makeWhatsAppTools({ contactsFile: await tmpContacts(), ps: async () => ({ ok: true, stdout: 'NOT_WHATSAPP:another window came to the front' }) });
+  const r = await tools.whatsapp_open_chat.run({ name: 'Rahul', text: 'hi' });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /Stopped before sending anything/);
+});
+
+test('the send card names the chat the assistant read', () => {
+  const tools = makeWhatsAppTools({ contactsFile: '/nonexistent', ps: async () => ({}) });
+  assert.match(tools.whatsapp_send.describe({ chat: 'Rahul Kumar' }), /read as "Rahul Kumar". Check that this is the right person/);
+  assert.match(tools.whatsapp_send.describe({}), /chat that is open now/);
+});

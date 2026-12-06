@@ -3,6 +3,8 @@
 //   2. whatsapp_send:    press Enter to send, only if WhatsApp is the active window
 // Contacts live in contacts.json on this PC (git-ignored), e.g. {"Rahul": "+919812345678"}.
 import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { runPs } from './desktop.js';
 
 // Phone numbers in international format: optional +, then 8 to 15 digits (spaces and dashes allowed).
@@ -35,6 +37,11 @@ function Focus($h) {
   [UltronWin]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
   [UltronWin]::SetForegroundWindow($h) | Out-Null
 }
+function FrontIsWhatsApp {
+  $procId = 0
+  [UltronWin]::GetWindowThreadProcessId([UltronWin]::GetForegroundWindow(), [ref]$procId) | Out-Null
+  return (Get-Process -Id $procId).ProcessName -match 'WhatsApp'
+}
 $prev = [UltronWin]::GetForegroundWindow()
 `;
 
@@ -62,6 +69,51 @@ Add-Type -AssemblyName System.Windows.Forms
 Start-Sleep -Milliseconds 300
 Focus $prev
 "sent"`;
+
+// Uses WhatsApp's own search: Ctrl+F, paste the name, Enter opens the top result, then the message
+// is pasted into the chat box (not sent). Before every paste it checks WhatsApp is still in front,
+// so nothing lands in another window. The clipboard is restored afterwards. Finally it saves a
+// screenshot so the assistant can read which chat opened, and switches back to the user's window.
+const SEARCH_CHAT = WIN_API + `
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$wa = Get-Process | Where-Object { $_.ProcessName -match 'WhatsApp' -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+if (-not $wa) { Start-Process 'whatsapp:'; Start-Sleep -Seconds 5
+  $wa = Get-Process | Where-Object { $_.ProcessName -match 'WhatsApp' -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1 }
+if (-not $wa) { "NOT_WHATSAPP:WhatsApp could not be opened"; exit }
+[UltronWin]::ShowWindow($wa.MainWindowHandle, 9) | Out-Null
+Focus $wa.MainWindowHandle
+Start-Sleep -Milliseconds 700
+$saved = $null
+try { $saved = [System.Windows.Forms.Clipboard]::GetText() } catch {}
+function Paste($text) {
+  if (-not (FrontIsWhatsApp)) { throw 'LEFT_WHATSAPP' }
+  [System.Windows.Forms.Clipboard]::SetText($text)
+  [System.Windows.Forms.SendKeys]::SendWait('^v')
+}
+try {
+  if (-not (FrontIsWhatsApp)) { throw 'LEFT_WHATSAPP' }
+  [System.Windows.Forms.SendKeys]::SendWait('^f'); Start-Sleep -Milliseconds 500
+  [System.Windows.Forms.SendKeys]::SendWait('^a')
+  Paste $env:ULTRON_ARG_NAME; Start-Sleep -Milliseconds 1800
+  if (-not (FrontIsWhatsApp)) { throw 'LEFT_WHATSAPP' }
+  [System.Windows.Forms.SendKeys]::SendWait('{ENTER}'); Start-Sleep -Milliseconds 1500
+  Paste $env:ULTRON_ARG_TEXT; Start-Sleep -Milliseconds 400
+
+  $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $full = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+  $g = [System.Drawing.Graphics]::FromImage($full)
+  $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+  $scale = [Math]::Min(1.0, 1280 / $b.Width)
+  $small = New-Object System.Drawing.Bitmap $full, ([int]($b.Width * $scale)), ([int]($b.Height * $scale))
+  $small.Save($env:ULTRON_ARG_OUT, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+  $g.Dispose(); $full.Dispose(); $small.Dispose()
+  "typed"
+} catch {
+  if ("$_" -match 'LEFT_WHATSAPP') { "NOT_WHATSAPP:another window came to the front" } else { throw }
+} finally {
+  try { if ($saved) { [System.Windows.Forms.Clipboard]::SetText($saved) } else { [System.Windows.Forms.Clipboard]::Clear() } } catch {}
+  Focus $prev
+}`;
 
 export function makeWhatsAppTools({ contactsFile, ps = runPs }) {
   const load = async () => {
@@ -116,8 +168,38 @@ export function makeWhatsAppTools({ contactsFile, ps = runPs }) {
       },
     },
 
+    whatsapp_open_chat: {
+      check(a) {
+        if (typeof a.name !== 'string' || !a.name.trim() || a.name.length > 60) throw new Error('whatsapp_open_chat needs {"name": "Rahul", "text": "..."}');
+        if (typeof a.text !== 'string' || !a.text.trim() || a.text.length > 2000) throw new Error('whatsapp_open_chat needs a "text" of up to 2000 characters');
+      },
+      describe: a => `Search WhatsApp for "${a.name.trim()}", open the top match, and type this message. It will NOT be sent yet. If several chats match, it may pick the wrong one:\n${a.text}`,
+      async run(a) {
+        const out = path.join(os.tmpdir(), `ultron-wa-${process.pid}-${Date.now()}.jpg`);
+        const r = await ps(SEARCH_CHAT, { ULTRON_ARG_NAME: a.name.trim(), ULTRON_ARG_TEXT: a.text, ULTRON_ARG_OUT: out });
+        try {
+          if (r.stdout.startsWith('NOT_WHATSAPP')) {
+            return { ok: false, error: `Stopped before sending anything: ${r.stdout.split(':')[1]}.` };
+          }
+          if (!r.ok) return r;
+          const image = (await fs.readFile(out)).toString('base64');
+          return {
+            ok: true,
+            image,
+            note: 'The message is typed but NOT sent. Look at the screenshot and read the name at the top of the open chat. '
+              + `If it is not "${a.name.trim()}", tell the user and do not send. If it matches, call whatsapp_send with {"chat": "<the name you read>"}.`,
+          };
+        } finally {
+          await fs.rm(out, { force: true });
+        }
+      },
+    },
+
     whatsapp_send: {
-      describe: () => 'SEND the WhatsApp message now. WhatsApp comes to the front for about a second, then you are switched back',
+      describe: a => (typeof a.chat === 'string' && a.chat.trim()
+        ? `SEND the WhatsApp message to the open chat, which Ultron read as "${a.chat.trim()}". Check that this is the right person`
+        : 'SEND the WhatsApp message to the chat that is open now')
+        + '. WhatsApp comes to the front for about a second, then you are switched back',
       async run() {
         const r = await ps(SEND_IF_WHATSAPP);
         if (r.stdout.startsWith('NOT_WHATSAPP')) {

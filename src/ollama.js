@@ -56,10 +56,12 @@ Desktop tools:
 - screenshot {}: see the screen. The result says e.g. "1920x1080 scaled 0.667"; to click something you see at
   image position (ix, iy), click at x = ix / scale, y = iy / scale.
 WhatsApp tools (use these for WhatsApp, not clicking):
-- whatsapp_message {"to": "Rahul", "text": "..."}: opens the chat with the message typed in. "to" is a saved contact name or a number with country code.
-- whatsapp_send {}: sends the typed message. Use it right after whatsapp_message succeeds.
-- save_contact {"name": "Rahul", "number": "+91 9812345678"}: save a contact. If a name is unknown, ask the user for the number.
-Example for "message Rahul I'm late": {"tool": "whatsapp_message", "args": {"to": "Rahul", "text": "I'm late"}}
+- whatsapp_open_chat {"name": "Rahul", "text": "..."}: finds the person or group with WhatsApp's own search and types the message (not sent).
+  Use this when the user names a person or group. Then read the chat name in the screenshot.
+- whatsapp_message {"to": "+91 9812345678", "text": "..."}: use this only when the user gives a phone number.
+- whatsapp_send {"chat": "<name you read at the top of the chat>"}: sends the typed message. Only if the chat name matches who the user asked for.
+- save_contact {"name": "Rahul", "number": "+91 9812345678"}: save a contact the user dictates.
+Example for "message Rahul I'm late": {"tool": "whatsapp_open_chat", "args": {"name": "Rahul", "text": "I'm late"}}
 Do one step at a time and check results.
 File and system tools:
 - list_folder {"path": "subfolder"}: list the files and folders in a folder. Use "." for the top folder.
