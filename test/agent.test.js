@@ -80,6 +80,16 @@ test('file reads cannot leave the allowed folder', async () => {
   await assert.rejects(tools.read_file.run({ path: path.resolve('/') }), /outside the allowed folder/);
 });
 
+test('list_folder lists entries and stays inside the allowed folder', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ultron-'));
+  await fs.writeFile(path.join(root, 'a.txt'), 'x');
+  await fs.mkdir(path.join(root, 'sub'));
+  const tools = makeFileTools({ root });
+  const result = await tools.list_folder.run({ path: '.' });
+  assert.deepEqual(result.items.sort(), ['a.txt', 'sub/']);
+  await assert.rejects(tools.list_folder.run({ path: '..' }), /outside the allowed folder/);
+});
+
 test('the model client refuses non-local hosts', () => {
   assert.throws(() => assertLocalHost('http://example.com:11434'), /Refusing non-local/);
   assert.equal(assertLocalHost('http://127.0.0.1:11434'), 'http://127.0.0.1:11434');

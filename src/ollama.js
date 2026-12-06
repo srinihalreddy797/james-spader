@@ -32,6 +32,7 @@ Reply with exactly one JSON object and nothing else.
 To answer the user: {"say": "your answer"}
 To use a tool: {"tool": "<name>", "args": {...}}
 Tools:
-- read_file {"path": "relative/path.txt"}: read a text file in the allowed folder.
+- list_folder {"path": "subfolder"}: list the files and folders in a folder. Use "." for the top folder.
+- read_file {"path": "relative/path.txt"}: read a text file in the allowed folder. Only use a file name you have seen in a list.
 - run_powershell {"command": "..."}: run a PowerShell command. The user must approve it first.
 Tool results arrive as "TOOL RESULT: ...". If the user denies an action, do not retry it; explain instead.`;

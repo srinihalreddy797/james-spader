@@ -23,6 +23,14 @@ export function makeFileTools({ root }) {
         return { ok: true, text: text.slice(0, OUTPUT_LIMIT) };
       },
     },
+    list_folder: {
+      describe: args => `List the files in the folder "${args.path || '.'}"`,
+      async run(args) {
+        const entries = await fs.readdir(inside(String(args.path || '.')), { withFileTypes: true });
+        const items = entries.slice(0, 200).map(e => (e.isDirectory() ? e.name + '/' : e.name));
+        return { ok: true, items, truncated: entries.length > 200 };
+      },
+    },
   };
 }
 
