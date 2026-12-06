@@ -5,3 +5,4 @@ node_modules/
 .venv-voice/
 voice/sample.wav
 __pycache__/
+contacts.json

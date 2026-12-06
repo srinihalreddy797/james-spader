@@ -44,7 +44,7 @@ export async function runTurn({ userText, history, askModel, tools, approve, onE
 
     // Reject bad arguments before asking the user, so no approval card appears for an empty action.
     try {
-      if (typeof tool.check === 'function') tool.check(parsed.args);
+      if (typeof tool.check === 'function') await tool.check(parsed.args);
     } catch (err) {
       messages.push({ role: 'user', content: `TOOL RESULT: ${JSON.stringify({ ok: false, error: err.message })}` });
       onEvent({ type: 'error', text: err.message });

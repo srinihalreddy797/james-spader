@@ -55,7 +55,12 @@ Desktop tools:
 - click {"x": 500, "y": 300, "button": "left"}: click at real screen coordinates.
 - screenshot {}: see the screen. The result says e.g. "1920x1080 scaled 0.667"; to click something you see at
   image position (ix, iy), click at x = ix / scale, y = iy / scale.
-Do one step at a time and check results. To send a message in an app: open it, screenshot, click the right place, type, then press enter.
+WhatsApp tools (use these for WhatsApp, not clicking):
+- whatsapp_message {"to": "Rahul", "text": "..."}: opens the chat with the message typed in. "to" is a saved contact name or a number with country code.
+- whatsapp_send {}: sends the typed message. Use it right after whatsapp_message succeeds.
+- save_contact {"name": "Rahul", "number": "+91 9812345678"}: save a contact. If a name is unknown, ask the user for the number.
+Example for "message Rahul I'm late": {"tool": "whatsapp_message", "args": {"to": "Rahul", "text": "I'm late"}}
+Do one step at a time and check results.
 File and system tools:
 - list_folder {"path": "subfolder"}: list the files and folders in a folder. Use "." for the top folder.
 - read_file {"path": "relative/path.txt"}: read a text file in the allowed folder. Only use a file name you have seen in a list.
