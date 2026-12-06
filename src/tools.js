@@ -43,7 +43,12 @@ export function makePowerShellTool({ runner = runPowerShell } = {}) {
       async run(args) {
         const command = String(args.command || '').trim();
         if (!command) throw new Error('No command given');
-        return runner(command);
+        const result = await runner(command);
+        // Make an empty result explicit, so the model can't fill in a made-up answer.
+        if (!result.stdout.trim() && !result.stderr.trim()) {
+          return { ...result, note: 'The command printed nothing. There is no output to report.' };
+        }
+        return result;
       },
     },
   };

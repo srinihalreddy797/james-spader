@@ -90,6 +90,13 @@ test('list_folder lists entries and stays inside the allowed folder', async () =
   await assert.rejects(tools.list_folder.run({ path: '..' }), /outside the allowed folder/);
 });
 
+test('an empty PowerShell result says there is no output', async () => {
+  const { makePowerShellTool } = await import('../src/tools.js');
+  const tool = makePowerShellTool({ runner: async () => ({ ok: true, exitCode: 0, stdout: '', stderr: '' }) });
+  const result = await tool.run_powershell.run({ command: 'x' });
+  assert.match(result.note, /printed nothing/);
+});
+
 test('the model client refuses non-local hosts', () => {
   assert.throws(() => assertLocalHost('http://example.com:11434'), /Refusing non-local/);
   assert.equal(assertLocalHost('http://127.0.0.1:11434'), 'http://127.0.0.1:11434');
