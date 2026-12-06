@@ -8,9 +8,16 @@ A local assistant for Windows. It can read files and run PowerShell, but **every
 - **Local only.** The model runs through Ollama on this PC. The server listens on `127.0.0.1` only and rejects requests from other sites.
 - **Limited file access.** `read_file` only reads inside the folder you start the app from (or `ULTRON_ROOT`).
 - **No shell string building.** PowerShell commands go to `powershell.exe` as a single argument, with no profile loaded.
-- **Bounded runs.** A turn stops after 8 steps and each tool has a 30-second timeout.
+- **Bounded runs.** A turn stops after 12 steps and each tool has a 30-second timeout.
 
-This is a first version. It does not click the mouse, type into apps, or see the screen. Those are the riskiest parts and should be added one at a time with their own approval.
+## What it can do
+
+- Open apps (`open_app`, including Store apps like WhatsApp) and websites (`open_url`)
+- Type text, press shortcuts, and click at screen positions
+- Take a screenshot and look at it (needs a vision model such as `gemma3:12b`)
+- Read files, list folders, run PowerShell
+
+Each of these shows an Allow / Deny card first. Typed text and app names reach PowerShell as data, never as code.
 
 ## Setup (Windows)
 

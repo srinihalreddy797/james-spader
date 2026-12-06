@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { runTurn } from './agent.js';
 import { makeOllama } from './ollama.js';
 import { makeFileTools, makePowerShellTool } from './tools.js';
+import { makeDesktopTools } from './desktop.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(here, '..', 'public');
@@ -15,7 +16,7 @@ const LOCAL_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
 const VOICE_URL = 'http://127.0.0.1:7879/';
 
 export function createApp({ askModel, root = process.cwd() }) {
-  const tools = { ...makeFileTools({ root }), ...makePowerShellTool() };
+  const tools = { ...makeFileTools({ root }), ...makePowerShellTool(), ...makeDesktopTools() };
   const sessions = new Map();   // id -> { history, events, busy, waiting: Map(approvalId -> resolve) }
 
   const send = (res, status, body, type = 'application/json; charset=utf-8') => {

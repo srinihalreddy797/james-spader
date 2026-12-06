@@ -18,7 +18,7 @@ export function makeOllama({ model = 'gemma3:12b', host = DEFAULT_HOST, fetchImp
       body: JSON.stringify({
         model,
         stream: false,
-        messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...messages],
+        messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...onlyLatestImage(messages)],
       }),
       // A model that hangs (for example while loading) must not block the chat forever.
       signal: AbortSignal.timeout(timeoutMs),
@@ -29,11 +29,34 @@ export function makeOllama({ model = 'gemma3:12b', host = DEFAULT_HOST, fetchImp
   };
 }
 
-export const SYSTEM_PROMPT = `You are a careful assistant on a Windows PC.
+// Screenshots are large; keep only the newest one so the conversation stays fast.
+export function onlyLatestImage(messages) {
+  let last = -1;
+  messages.forEach((m, i) => { if (m.images?.length) last = i; });
+  return messages.map((m, i) => {
+    if (!m.images || i === last) return m;
+    const { images, ...rest } = m;
+    return rest;
+  });
+}
+
+export const SYSTEM_PROMPT = `You are ULTRON, a capable assistant that controls this Windows PC through tools.
+You CAN open apps, open websites, type, press keys, click and look at the screen. Do not say you cannot; use a tool.
+The user approves every action, so propose the action directly instead of asking permission in words.
 Reply with exactly one JSON object and nothing else.
 To answer the user: {"say": "your answer"}
 To use a tool: {"tool": "<name>", "args": {...}}
-Tools:
+Desktop tools:
+- open_app {"name": "Chrome"}: open an installed app by its Start-menu name (Chrome, WhatsApp, Spotify, Notepad...).
+  Example: {"tool": "open_app", "args": {"name": "WhatsApp"}}
+- open_url {"url": "https://..."}: open a website in the default browser.
+- type_text {"text": "..."}: type text into the window that has focus.
+- press_keys {"keys": "ctrl+s"}: press a key or shortcut (enter, tab, esc, alt+tab, ctrl+c, alt+f4...).
+- click {"x": 500, "y": 300, "button": "left"}: click at real screen coordinates.
+- screenshot {}: see the screen. The result says e.g. "1920x1080 scaled 0.667"; to click something you see at
+  image position (ix, iy), click at x = ix / scale, y = iy / scale.
+Do one step at a time and check results. To send a message in an app: open it, screenshot, click the right place, type, then press enter.
+File and system tools:
 - list_folder {"path": "subfolder"}: list the files and folders in a folder. Use "." for the top folder.
 - read_file {"path": "relative/path.txt"}: read a text file in the allowed folder. Only use a file name you have seen in a list.
 - run_powershell {"command": "..."}: run a PowerShell command. The user must approve it first.

@@ -1,7 +1,7 @@
 // The agent loop. It asks the model for the next step, and every tool call must be
 // approved by the user before it runs. Nothing here touches the OS directly.
 
-const MAX_STEPS = 8;
+const MAX_STEPS = 12;
 
 // The model replies with one JSON object per step:
 //   {"say": "text for the user"}                       -> final answer, ends the turn
@@ -67,9 +67,13 @@ export async function runTurn({ userText, history, askModel, tools, approve, onE
     } catch (err) {
       result = { ok: false, error: err.message };
     }
-    const text = JSON.stringify(result).slice(0, 4000);
-    messages.push({ role: 'user', content: `TOOL RESULT: ${text}` });
-    onEvent({ type: 'result', tool: parsed.tool, result });
+    // A screenshot goes to the model as an image (Ollama's "images" field), not as text.
+    const { image, ...rest } = result && typeof result === 'object' ? result : { value: result };
+    const text = JSON.stringify(rest).slice(0, 4000);
+    const message = { role: 'user', content: `TOOL RESULT: ${text}${image ? ' (screenshot attached)' : ''}` };
+    if (image) message.images = [image];
+    messages.push(message);
+    onEvent({ type: 'result', tool: parsed.tool, result: image ? { ...rest, screenshot: true } : rest });
   }
   const answer = 'Stopped: too many steps without a final answer.';
   onEvent({ type: 'say', text: answer });
