@@ -29,6 +29,7 @@
   </form>
   <div id="status" class="tool"></div>
   <label class="tool"><input type="checkbox" id="speak"> Read replies aloud</label>
+  <label class="tool"><input type="checkbox" id="myvoice"> Use my voice (needs the voice server)</label>
 </main>
 <script>
 const log = document.getElementById('log');
@@ -68,8 +69,24 @@ function showApproval(ev) {
 // Speech output uses the browser's built-in voice. It reads only the assistant's answers,
 // never tool results or approval text.
 const speakBox = document.getElementById('speak');
-function speak(text) {
-  if (!speakBox.checked || !('speechSynthesis' in window)) return;
+const myVoiceBox = document.getElementById('myvoice');
+async function speak(text) {
+  if (!speakBox.checked) return;
+  if (myVoiceBox.checked) {
+    // Your own voice, from the local voice server. Falls back to the browser voice if it isn't running.
+    try {
+      const res = await fetch('/api/speak', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text }) });
+      if (res.ok) {
+        const audio = new Audio(URL.createObjectURL(await res.blob()));
+        return audio.play();
+      }
+      line('tool', 'Your voice is not available (' + (await res.json()).error + '). Using the browser voice.');
+    } catch {
+      line('tool', 'Your voice is not available. Using the browser voice.');
+    }
+  }
+  if (!('speechSynthesis' in window)) return;
   speechSynthesis.cancel();
   speechSynthesis.speak(new SpeechSynthesisUtterance(text));
 }

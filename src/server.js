@@ -12,6 +12,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(here, '..', 'public');
 const LOCAL_HOST = /^(127\.0\.0\.1|localhost)(:\d+)?$/;
 const LOCAL_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
+const VOICE_URL = 'http://127.0.0.1:7879/';
 
 export function createApp({ askModel, root = process.cwd() }) {
   const tools = { ...makeFileTools({ root }), ...makePowerShellTool() };
@@ -77,6 +78,27 @@ export function createApp({ askModel, root = process.cwd() }) {
         if (!session) return send(res, 404, { error: 'no such session' });
         const from = Number(url.searchParams.get('from') || 0);
         return send(res, 200, { events: session.events.slice(from), next: session.events.length, busy: session.busy });
+      }
+
+      // Spoken reply in the user's own voice, produced by the local voice server (voice/speak_server.py).
+      if (req.method === 'POST' && url.pathname === '/api/speak') {
+        const { text } = await readBody(req);
+        if (typeof text !== 'string' || !text.trim()) return send(res, 400, { error: 'no text' });
+        let upstream;
+        try {
+          upstream = await fetch(VOICE_URL, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ text }),
+            signal: AbortSignal.timeout(120_000),
+          });
+        } catch {
+          return send(res, 503, { error: 'Voice server is not running' });
+        }
+        if (!upstream.ok) return send(res, 502, { error: 'Voice server failed' });
+        const audio = Buffer.from(await upstream.arrayBuffer());
+        res.writeHead(200, { 'content-type': 'audio/wav', 'content-length': audio.length, 'cache-control': 'no-store' });
+        return res.end(audio);
       }
 
       if (req.method === 'POST' && url.pathname === '/api/approve') {

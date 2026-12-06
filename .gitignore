@@ -1,2 +1,7 @@
 node_modules/
 .DS_Store
+
+# Local-only folders
+.venv-voice/
+voice/sample.wav
+__pycache__/
