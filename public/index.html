@@ -70,24 +70,62 @@ function showApproval(ev) {
 // never tool results or approval text.
 const speakBox = document.getElementById('speak');
 const myVoiceBox = document.getElementById('myvoice');
+// Split into sentences, merging very short ones, so the first one can play sooner.
+function sentences(text) {
+  // Split only where . ! or ? is followed by a space, so "208.76" stays whole.
+  const parts = text.split(/(?<=[.!?]["')\]]*)\s+/);
+  const out = [];
+  for (const p of parts.map(s => s.trim()).filter(Boolean)) {
+    if (out.length && out[out.length - 1].length < 20) out[out.length - 1] += ' ' + p;
+    else out.push(p);
+  }
+  return out;
+}
+
+let speechRun = 0;   // a newer reply stops the older one from continuing to speak
+let currentAudio = null;
+
+function fetchVoice(text) {
+  return fetch('/api/speak', { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ text }) }).then(async res => {
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'voice server error');
+      return URL.createObjectURL(await res.blob());
+    });
+}
+
+function playUrl(url) {
+  return new Promise(resolve => {
+    currentAudio = new Audio(url);
+    currentAudio.onended = currentAudio.onerror = () => { URL.revokeObjectURL(url); resolve(); };
+    currentAudio.play().catch(resolve);
+  });
+}
+
 async function speak(text) {
   if (!speakBox.checked) return;
+  const run = ++speechRun;
+  if (currentAudio) currentAudio.pause();
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+
   if (myVoiceBox.checked) {
-    // Your own voice, from the local voice server. Falls back to the browser voice if it isn't running.
+    // Your own voice, from the local voice server: the next sentence is made while this one plays.
+    const parts = sentences(text);
     try {
-      const res = await fetch('/api/speak', { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ text }) });
-      if (res.ok) {
-        const audio = new Audio(URL.createObjectURL(await res.blob()));
-        return audio.play();
+      let next = fetchVoice(parts[0]);
+      for (let i = 0; i < parts.length; i++) {
+        const url = await next;
+        if (run !== speechRun) return;
+        next = i + 1 < parts.length ? fetchVoice(parts[i + 1]) : null;
+        if (next) next.catch(() => {});   // handled when awaited
+        await playUrl(url);
+        if (run !== speechRun) return;
       }
-      line('tool', 'Your voice is not available (' + (await res.json()).error + '). Using the browser voice.');
-    } catch {
-      line('tool', 'Your voice is not available. Using the browser voice.');
+      return;
+    } catch (err) {
+      line('tool', 'Your voice is not available (' + err.message + '). Using the browser voice.');
     }
   }
   if (!('speechSynthesis' in window)) return;
-  speechSynthesis.cancel();
   speechSynthesis.speak(new SpeechSynthesisUtterance(text));
 }
 
