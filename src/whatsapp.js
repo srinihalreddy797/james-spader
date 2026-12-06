@@ -19,15 +19,27 @@ export function whatsappLink(digits, text) {
 
 const OPEN_LINK = `Start-Process $env:ULTRON_ARG_LINK; "opened"`;
 
-// Presses Enter only when the window in front belongs to WhatsApp, so the keypress can't land elsewhere.
+// Brings WhatsApp to the front (pressing Allow in the browser puts the browser in front), then
+// presses Enter only if the window in front really is WhatsApp, so the keypress can't land elsewhere.
 const SEND_IF_WHATSAPP = `
 Add-Type @"
 using System; using System.Runtime.InteropServices;
 public static class UltronWin {
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
 }
 "@
+$wa = Get-Process | Where-Object { $_.ProcessName -match 'WhatsApp' -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+if (-not $wa) { "NOT_WHATSAPP:WhatsApp is not open"; exit }
+[UltronWin]::ShowWindow($wa.MainWindowHandle, 9) | Out-Null
+# Windows only lets a background process take focus right after a key event; a lone Alt tap allows it.
+[UltronWin]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero)
+[UltronWin]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
+[UltronWin]::SetForegroundWindow($wa.MainWindowHandle) | Out-Null
+Start-Sleep -Milliseconds 600
 $procId = 0
 [UltronWin]::GetWindowThreadProcessId([UltronWin]::GetForegroundWindow(), [ref]$procId) | Out-Null
 $name = (Get-Process -Id $procId).ProcessName
@@ -90,7 +102,7 @@ export function makeWhatsAppTools({ contactsFile, ps = runPs }) {
     },
 
     whatsapp_send: {
-      describe: () => 'SEND the WhatsApp message now (presses Enter, only if WhatsApp is the window in front)',
+      describe: () => 'SEND the WhatsApp message now (brings WhatsApp to the front, then presses Enter only if it is in front)',
       async run() {
         const r = await ps(SEND_IF_WHATSAPP);
         if (r.stdout.startsWith('NOT_WHATSAPP')) {
