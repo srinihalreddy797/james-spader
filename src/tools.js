@@ -24,7 +24,10 @@ export function makeFileTools({ root }) {
       },
     },
     list_folder: {
-      describe: args => `List the files in the folder "${args.path || '.'}"`,
+      describe: args => {
+        const p = String(args.path || '.');
+        return p === '.' ? 'List the files in the project folder' : `List the files in the folder "${p}"`;
+      },
       async run(args) {
         const entries = await fs.readdir(inside(String(args.path || '.')), { withFileTypes: true });
         const items = entries.slice(0, 200).map(e => (e.isDirectory() ? e.name + '/' : e.name));

@@ -37,3 +37,18 @@ To use a different model: `$env:ULTRON_MODEL = "qwen2.5-coder:14b"` before `npm 
 
 - Speech input uses the browser's built-in recognizer, which may send audio to the browser vendor. That is the browser's behavior, not this app's.
 - Built-in approval is per action. It does not remember "always allow".
+
+## Voice assistant (use it from any window)
+
+Needs the voice setup (`.venv-voice`, `voice\sample.wav`) and three windows:
+
+```powershell
+npm start                                              # window 1: the assistant
+.\.venv-voice\Scripts\python voice\speak_server.py      # window 2: your voice
+.\.venv-voice\Scripts\python voice\assistant.py         # window 3: hotkey + listening
+```
+
+Press **Ctrl+Alt+Space** in any app, wait for the beep, and speak. Replies are spoken aloud.
+For an action, it reads the action and you say **"approve"** or **"deny"**. Only "approve" or "allow"
+approves; "yes", silence, or anything unclear counts as deny, and any "no"/"don't"/"deny" wins.
+Speech recognition runs locally with faster-whisper.
