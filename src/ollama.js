@@ -9,7 +9,7 @@ export function assertLocalHost(host) {
   return url.origin;
 }
 
-export function makeOllama({ model = 'gemma3:12b', host = DEFAULT_HOST, fetchImpl = fetch } = {}) {
+export function makeOllama({ model = 'gemma3:4b', host = DEFAULT_HOST, fetchImpl = fetch, timeoutMs = 180_000 } = {}) {
   const origin = assertLocalHost(host);
   return async function askModel(messages) {
     const res = await fetchImpl(`${origin}/api/chat`, {
@@ -20,6 +20,8 @@ export function makeOllama({ model = 'gemma3:12b', host = DEFAULT_HOST, fetchImp
         stream: false,
         messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...messages],
       }),
+      // A model that hangs (for example while loading) must not block the chat forever.
+      signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) throw new Error(`Ollama returned HTTP ${res.status}`);
     const data = await res.json();

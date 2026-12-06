@@ -27,6 +27,7 @@
     <input id="text" autocomplete="off" placeholder="Ask something…">
     <button type="submit">Send</button>
   </form>
+  <div id="status" class="tool"></div>
 </main>
 <script>
 const log = document.getElementById('log');
@@ -73,6 +74,12 @@ function render(ev) {
   }
 }
 
+function setBusy(on) {
+  input.disabled = on;
+  sendBtn.disabled = on;
+  status.textContent = on ? 'Thinking…' : '';
+}
+
 async function poll() {
   if (polling || !session) return;
   polling = true;
@@ -81,21 +88,30 @@ async function poll() {
     const data = await res.json();
     data.events.forEach(render);
     cursor = data.next;
+    setBusy(data.busy);
+    if (!data.busy && !input.disabled) input.focus();
   } finally { polling = false; }
 }
 setInterval(poll, 400);
 
+const input = document.getElementById('text');
+const sendBtn = document.querySelector('#form button[type=submit]');
+const status = document.getElementById('status');
+
 document.getElementById('form').addEventListener('submit', async e => {
   e.preventDefault();
-  const input = document.getElementById('text');
   const text = input.value.trim();
-  if (!text) return;
+  if (!text || input.disabled) return;
   input.value = '';
   line('you', 'You: ' + text);
+  setBusy(true);
   const res = await fetch('/api/chat', { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ text, session }) });
   const data = await res.json();
-  if (!res.ok) return line('tool', 'Error: ' + data.error);
+  if (!res.ok) {
+    setBusy(false);
+    return line('tool', 'Error: ' + data.error);
+  }
   if (session !== data.session) { session = data.session; cursor = 0; }
 });
 
