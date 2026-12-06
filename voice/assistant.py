@@ -1,5 +1,5 @@
 # Background voice assistant for Windows. Works while you are busy in any other window:
-#   1. Press Ctrl+Alt+Space, hear a beep, and say what you want.
+#   1. Press Ctrl+Alt+7 (or the key in ULTRON_HOTKEY), hear a beep, and say what you want.
 #   2. It sends that to the chat server (npm start) and speaks the reply.
 #   3. When an action needs approval, it reads the action aloud. Say "approve" or "deny".
 #      Anything else, or silence, counts as deny.
@@ -32,6 +32,10 @@ VOICE = "http://127.0.0.1:7879/"
 RATE = 16000
 SESSION = "voice-" + uuid.uuid4().hex[:8]
 STT_MODEL = os.environ.get("ULTRON_STT_MODEL", "base.en")
+# The key pressed together with Ctrl+Alt: a letter or digit, e.g. ULTRON_HOTKEY=U for Ctrl+Alt+U.
+HOTKEY = os.environ.get("ULTRON_HOTKEY", "7").strip().upper()[:1] or "7"
+if not HOTKEY.isalnum():
+    raise SystemExit("ULTRON_HOTKEY must be a single letter or digit")
 
 
 # ---------- HTTP to the local servers ----------
@@ -199,8 +203,9 @@ def handle_command():
 
 def hotkey_loop(events):
     user32 = ctypes.windll.user32
-    mod_alt, mod_control, mod_norepeat, vk_space, wm_hotkey = 0x1, 0x2, 0x4000, 0x20, 0x0312
-    if not user32.RegisterHotKey(None, 1, mod_alt | mod_control | mod_norepeat, vk_space):
+    mod_alt, mod_control, mod_norepeat, wm_hotkey = 0x1, 0x2, 0x4000, 0x0312
+    vk = ord(HOTKEY)  # virtual-key codes for A-Z and 0-9 equal their ASCII codes
+    if not user32.RegisterHotKey(None, 1, mod_alt | mod_control | mod_norepeat, vk):
         events.put("taken")
         return
     msg = wt.MSG()
@@ -221,9 +226,9 @@ def main():
     threading.Thread(target=hotkey_loop, args=(presses,), daemon=True).start()
     time.sleep(0.3)
     if not presses.empty() and presses.get() == "taken":
-        raise SystemExit("Ctrl+Alt+Space is already used by another app.")
+        raise SystemExit(f"Ctrl+Alt+{HOTKEY} is already used by another app. Set ULTRON_HOTKEY to another key.")
 
-    print("Ready. Press Ctrl+Alt+Space in any window and speak. Ctrl+C here to quit.", flush=True)
+    print(f"Ready. Press Ctrl+Alt+{HOTKEY} in any window and speak. Ctrl+C here to quit.", flush=True)
     speak("Ready.")
     while True:
         try:

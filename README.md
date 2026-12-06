@@ -48,7 +48,7 @@ npm start                                              # window 1: the assistant
 .\.venv-voice\Scripts\python voice\assistant.py         # window 3: hotkey + listening
 ```
 
-Press **Ctrl+Alt+Space** in any app, wait for the beep, and speak. Replies are spoken aloud.
+Press **Ctrl+Alt+7** in any app (change it with `$env:ULTRON_HOTKEY = "U"` for Ctrl+Alt+U), wait for the beep, and speak. Replies are spoken aloud.
 For an action, it reads the action and you say **"approve"** or **"deny"**. Only "approve" or "allow"
 approves; "yes", silence, or anything unclear counts as deny, and any "no"/"don't"/"deny" wins.
 Speech recognition runs locally with faster-whisper.
