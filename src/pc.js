@@ -72,10 +72,30 @@ $closed = @()
 foreach ($p in $procs) { if ($p.CloseMainWindow()) { $closed += $p.ProcessName } }
 "closed: " + (($closed | Sort-Object -Unique) -join ", ")`;
 
+// Natural words a model (or person) might use for each action.
+const MEDIA_ALIASES = {
+  play_pause: ['pause', 'play', 'resume', 'stop', 'toggle', 'playpause', 'play/pause'],
+  next: ['skip', 'next_track', 'nexttrack', 'forward', 'next_song'],
+  previous: ['prev', 'back', 'previous_track', 'prevtrack', 'previous_song', 'last'],
+  mute: ['unmute', 'toggle_mute', 'silence'],
+  volume_up: ['louder', 'up', 'increase', 'increase_volume', 'raise', 'vol_up', 'volumeup'],
+  volume_down: ['quieter', 'down', 'decrease', 'decrease_volume', 'lower', 'vol_down', 'volumedown'],
+  set_volume: ['volume', 'set', 'setvolume', 'volume_set'],
+};
+
+export function normalizeMediaAction(action) {
+  const a = String(action || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (a === 'set_volume' || Object.hasOwn(MEDIA_KEYS, a)) return a;
+  for (const [name, aliases] of Object.entries(MEDIA_ALIASES)) if (aliases.includes(a)) return name;
+  return a;
+}
+
 export function makeMediaTools({ ps = runPs } = {}) {
   return {
     media: {
       check(a) {
+        a.action = normalizeMediaAction(a.action);
+        if (a.level !== undefined && typeof a.level === 'string' && /^\d+%?$/.test(a.level.trim())) a.level = parseInt(a.level, 10);
         const ok = a.action === 'set_volume' || Object.hasOwn(MEDIA_KEYS, a.action);
         if (!ok) throw new Error(`media needs "action": one of ${[...Object.keys(MEDIA_KEYS), 'set_volume'].join(', ')}`);
         if (a.action === 'set_volume' && !(Number.isInteger(a.level) && a.level >= 0 && a.level <= 100)) {

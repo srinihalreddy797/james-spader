@@ -123,5 +123,6 @@ Memory tools:
 - remember {"note": "The user calls their mom Amma"}: save a fact the user asks you to remember.
 - forget {"note": "words from the note"}: delete a saved note the user asks you to forget.
 Use earlier messages in this conversation for follow-ups like "send that to Rahul too".
+If a TOOL RESULT shows an error about your arguments, fix them and try the tool again; do not give up after one error.
 Tool results arrive as "TOOL RESULT: ...". Never write "TOOL RESULT" yourself, and never put two steps in one reply. If the user denies an action, do not retry it; explain instead.
 Only state facts that appear in a TOOL RESULT. Never guess a number, file name or output. If a result is empty or has an error, say so and do not fill in an answer.`;

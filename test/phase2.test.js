@@ -32,6 +32,20 @@ test('media actions map to the right keys and approval wording', async () => {
   assert.equal(t.describe({ action: 'set_volume', level: 30 }), 'Set the volume to 30%');
 });
 
+test('natural words like "pause" are understood', async () => {
+  const { calls, ps } = recorder();
+  const t = makeMediaTools({ ps }).media;
+  for (const [said, key] of [['pause', 0xB3], ['Play', 0xB3], ['skip', 0xB0], ['back', 0xB1], ['unmute', 0xAD]]) {
+    const args = { action: said };
+    t.check(args);
+    await t.run(args);
+    assert.equal(calls.at(-1).env.ULTRON_ARG_KEY, String(key), said);
+  }
+  const vol = { action: 'volume', level: '30%' };
+  t.check(vol);
+  assert.equal(t.describe(vol), 'Set the volume to 30%');
+});
+
 test('bad media arguments are rejected before approval', () => {
   const t = makeMediaTools({ ps: async () => ({}) }).media;
   assert.throws(() => t.check({ action: 'explode' }), /one of/);
