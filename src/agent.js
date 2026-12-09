@@ -30,7 +30,8 @@ function firstJsonObject(text) {
 // A reply that writes its own "TOOL RESULT", or packs several steps into one, is rejected:
 // that is how a model invents results that no tool ever returned.
 export function parseStep(text) {
-  const raw = String(text ?? '');
+  // Models often wrap their JSON in a markdown code block (```json ... ```); that is fine.
+  const raw = String(text ?? '').trim().replace(/^```[a-zA-Z]*\s*\n?([\s\S]*?)\n?\s*```$/, '$1');
   if (/TOOL\s*RESULT/i.test(raw)) {
     return { bad: 'You wrote "TOOL RESULT" yourself. Only the system writes tool results. Never invent them.' };
   }
@@ -61,7 +62,7 @@ export async function runTurn({ userText, history, askModel, tools, approve, onE
     if (parsed.bad) {
       // Rejected replies never reach the user. The model is told why and asked again.
       badReplies++;
-      onEvent({ type: 'error', text: 'Rejected a bad model reply; asking again.' });
+      onEvent({ type: 'error', text: `Rejected a bad model reply (${parsed.bad}) Asking again.`, reply: String(reply).slice(0, 300) });
       if (badReplies > MAX_BAD_REPLIES) {
         const answer = "Sorry, I couldn't get a reliable answer for that. Please try asking again.";
         onEvent({ type: 'say', text: answer });

@@ -37,7 +37,10 @@ export function createApp({ askModel, root = process.cwd(), memory = makeMemory(
 
   function startTurn(session, text) {
     session.busy = true;
-    const log = event => session.events.push(event);
+    const log = event => {
+      if (event.reply !== undefined) console.log(`[rejected] ${event.text}\n  model wrote: ${event.reply}`);
+      session.events.push(event);
+    };
     runTurn({
       userText: text,
       // Recent conversation, so follow-ups like "send that to Rahul too" make sense.

@@ -23,6 +23,14 @@ test('replies that invent tool results are rejected', () => {
   assert.deepEqual(parseStep('Hello there'), { say: 'Hello there' });
 });
 
+test('JSON wrapped in a markdown code block is accepted', () => {
+  assert.deepEqual(parseStep('```json\n{"tool":"run_powershell","args":{"command":"Get-PSDrive C"}}\n```'),
+    { tool: 'run_powershell', args: { command: 'Get-PSDrive C' } });
+  assert.deepEqual(parseStep('```\n{"say":"hi"}\n```\n'), { say: 'hi' });
+  assert.deepEqual(parseStep('  ```json {"say":"hi"} ```  '), { say: 'hi' });
+  assert.ok(parseStep('```json\n{"say":"hi"}\n```\nTOOL RESULT: fake').bad);
+});
+
 test('a fake result never reaches the user; the model is asked again', async () => {
   const shown = [];
   const result = await runTurn({
