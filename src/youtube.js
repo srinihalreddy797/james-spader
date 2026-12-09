@@ -1,9 +1,7 @@
 // "Play Arijit Singh songs on YouTube": search YouTube, take the top video, and open it in the
 // browser as a YouTube Mix (so it keeps playing similar songs and "next" works).
 // The search is a normal YouTube page request from this PC; nothing else is sent anywhere.
-import { runPs } from './desktop.js';
-
-const OPEN = `Start-Process $env:ULTRON_ARG_URL; "opened"`;
+import { runPs, openUrl } from './desktop.js';
 
 export function searchUrl(query) {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`;
@@ -34,7 +32,7 @@ export function makeYouTubeTools({ ps = runPs, fetchImpl = fetch } = {}) {
           throw new Error('play_youtube needs {"query": "what to play"}');
         }
       },
-      describe: a => `Search YouTube for "${a.query.trim()}" and play the top video${a.mix === false ? '' : ', then similar songs'}`,
+      describe: a => `Search YouTube for "${a.query.trim()}" and play the top video${a.mix === false ? '' : ', then similar songs'}, in Chrome`,
       async run(a) {
         const query = a.query.trim();
         let video = null;
@@ -47,11 +45,11 @@ export function makeYouTubeTools({ ps = runPs, fetchImpl = fetch } = {}) {
         } catch {}
         if (!video) {
           // Couldn't read the results: open the search page so the user can pick.
-          const r = await ps(OPEN, { ULTRON_ARG_URL: searchUrl(query) });
+          const r = await openUrl(ps, searchUrl(query));
           return { ...r, ok: r.ok !== false, note: 'Could not pick a video automatically, so the YouTube search page is open instead.' };
         }
-        const r = await ps(OPEN, { ULTRON_ARG_URL: watchUrl(video.id, a.mix !== false) });
-        return { ...r, ok: r.ok !== false, playing: video.title || video.id };
+        const r = await openUrl(ps, watchUrl(video.id, a.mix !== false));
+        return { ...r, ok: r.ok !== false, playing: video.title || video.id, browser: r.stdout };
       },
     },
   };

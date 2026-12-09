@@ -62,7 +62,44 @@ $app = Get-StartApps | Where-Object { $_.Name -like "*$name*" } | Select-Object 
 if ($app) { Start-Process explorer.exe ("shell:AppsFolder\\" + $app.AppID); "Opened " + $app.Name }
 else { Start-Process -FilePath $name; "Started " + $name }`;
 
-const OPEN_URL = `Start-Process $env:ULTRON_ARG_URL; "Opened " + $env:ULTRON_ARG_URL`;
+// Opens a link in Chrome when ULTRON_ARG_BROWSER is "chrome" and Chrome is installed, otherwise
+// in the default browser. Chrome is found through its App Paths registry entry or its usual folders.
+const OPEN_URL = `
+$url = $env:ULTRON_ARG_URL
+if ($url -match '[\\s"]') { "BAD_URL"; exit }
+$exe = $null
+if ($env:ULTRON_ARG_BROWSER -eq 'chrome') {
+  foreach ($k in 'HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\chrome.exe',
+                 'HKLM:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\chrome.exe') {
+    $p = (Get-ItemProperty -Path $k -ErrorAction SilentlyContinue).'(default)'
+    if ($p -and (Test-Path $p)) { $exe = $p; break }
+  }
+  if (-not $exe) {
+    foreach ($p in "$env:ProgramFiles\\Google\\Chrome\\Application\\chrome.exe",
+                   "\${env:ProgramFiles(x86)}\\Google\\Chrome\\Application\\chrome.exe",
+                   "$env:LOCALAPPDATA\\Google\\Chrome\\Application\\chrome.exe") {
+      if (Test-Path $p) { $exe = $p; break }
+    }
+  }
+}
+if ($exe) { Start-Process -FilePath $exe -ArgumentList $url; "opened in Chrome" }
+else { Start-Process $url; "opened in the default browser" }`;
+
+// YouTube opens in Chrome by default. ULTRON_YOUTUBE_BROWSER=default uses the default browser instead.
+export function browserFor(url) {
+  let host = '';
+  try { host = new URL(url).hostname.toLowerCase(); } catch {}
+  const isYouTube = /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(host);
+  return isYouTube && (process.env.ULTRON_YOUTUBE_BROWSER || 'chrome') === 'chrome' ? 'chrome' : 'default';
+}
+
+export async function openUrl(ps, url) {
+  const r = await ps(OPEN_URL, { ULTRON_ARG_URL: url, ULTRON_ARG_BROWSER: browserFor(url) });
+  if (String(r.stdout || '').trim() === 'BAD_URL') return { ok: false, error: 'That link has spaces or quotes, so it was not opened.' };
+  return r;
+}
+
+export const OPEN_URL_SCRIPT = OPEN_URL;  // exported for tests
 
 const SEND_KEYS = `
 Add-Type -AssemblyName System.Windows.Forms
@@ -109,9 +146,9 @@ export function makeDesktopTools({ ps = runPs } = {}) {
       run: a => ps(OPEN_APP, { ULTRON_ARG_NAME: a.name.trim() }),
     },
     open_url: {
-      check: a => need(/^https?:\/\/\S+$/i.test(String(a.url || '')), 'open_url needs an http(s) link, for example {"url": "https://youtube.com"}'),
-      describe: a => `Open this website in your browser:\n${a.url}`,
-      run: a => ps(OPEN_URL, { ULTRON_ARG_URL: a.url }),
+      check: a => need(/^https?:\/\/[^\s"]+$/i.test(String(a.url || '')), 'open_url needs an http(s) link, for example {"url": "https://youtube.com"}'),
+      describe: a => `Open this website in ${browserFor(a.url) === 'chrome' ? 'Chrome' : 'your browser'}:\n${a.url}`,
+      run: a => openUrl(ps, a.url),
     },
     type_text: {
       check: a => need(typeof a.text === 'string' && a.text.length > 0 && a.text.length <= 2000, 'type_text needs {"text": "..."} (up to 2000 characters)'),
