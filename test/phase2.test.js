@@ -35,7 +35,7 @@ test('media actions map to the right keys and approval wording', async () => {
 test('natural words like "pause" are understood', async () => {
   const { calls, ps } = recorder();
   const t = makeMediaTools({ ps }).media;
-  for (const [said, key] of [['pause', 0xB3], ['Play', 0xB3], ['skip', 0xB0], ['back', 0xB1], ['unmute', 0xAD]]) {
+  for (const [said, key] of [['toggle', 0xB3], ['skip', 0xB0], ['back', 0xB1], ['unmute', 0xAD]]) {
     const args = { action: said };
     t.check(args);
     await t.run(args);
@@ -44,6 +44,47 @@ test('natural words like "pause" are understood', async () => {
   const vol = { action: 'volume', level: '30%' };
   t.check(vol);
   assert.equal(t.describe(vol), 'Set the volume to 30%');
+});
+
+const sessionPs = (reply) => {
+  const calls = [];
+  return { calls, ps: async (script, env) => { calls.push(env); return { ok: true, stdout: 'Add-Type noise\n' + JSON.stringify(reply) }; } };
+};
+
+test('pause and play use Windows media controls, separately', async () => {
+  const yt = { app: 'Chrome', status: 'Paused', title: 'Kesariya - Brahmastra', artist: 'Arijit Singh' };
+  const { calls, ps } = sessionPs({ done: 'paused 1', sessions: [yt], current: yt });
+  const t = makeMediaTools({ ps }).media;
+  for (const [said, action] of [['pause', 'pause'], ['stop', 'pause'], ['resume', 'play'], ['Play', 'play']]) {
+    const args = { action: said };
+    t.check(args);
+    assert.equal(args.action, action, said);
+  }
+  assert.equal(t.describe({ action: 'pause' }), 'Pause what is playing');
+  const r = await t.run({ action: 'pause' });
+  assert.equal(calls[0].ULTRON_ARG_ACTION, 'pause');
+  assert.deepEqual(r, { ok: true, result: 'paused 1', nowPlaying: 'Kesariya - Brahmastra (Chrome)' });
+});
+
+test('play with nothing open says so instead of pretending', async () => {
+  const { ps } = sessionPs({ done: 'nothing', sessions: [] });
+  const r = await makeMediaTools({ ps }).media.run({ action: 'play' });
+  assert.equal(r.ok, false);
+  assert.match(r.error, /Nothing is open to play/);
+});
+
+test('now_playing lists players with clean app names', async () => {
+  const { ps } = sessionPs({ done: 'nothing', sessions: [
+    { app: 'SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify', status: 'Playing', title: 'Tum Hi Ho', artist: 'Arijit Singh' },
+    { app: 'MSEdge', status: 'Paused', title: 'Lecture 5', artist: '' }] });
+  const r = await makeMediaTools({ ps }).now_playing.run({});
+  assert.deepEqual(r.players.map(p => `${p.app}:${p.status}:${p.title}`), ['Spotify:Playing:Tum Hi Ho', 'Edge:Paused:Lecture 5']);
+});
+
+test('a broken media-controls answer is reported, not guessed', async () => {
+  const r = await makeMediaTools({ ps: async () => ({ ok: false, stdout: '', stderr: 'boom' }) }).now_playing.run({});
+  assert.equal(r.ok, false);
+  assert.match(r.error, /did not answer/);
 });
 
 test('bad media arguments are rejected before approval', () => {

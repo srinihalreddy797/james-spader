@@ -107,8 +107,9 @@ File and system tools:
 - run_powershell {"command": "..."}: run a PowerShell command. The user must approve it first.
   Example, for free space on C:: {"tool": "run_powershell", "args": {"command": "Get-PSDrive C"}}
 Media and apps:
-- media {"action": "play_pause"}: actions play_pause, next, previous, mute, volume_up, volume_down (optional "steps", 2% each),
+- media {"action": "pause"}: actions play, pause, next, previous, mute, volume_up, volume_down (optional "steps", 2% each),
   or {"action": "set_volume", "level": 30} for an exact level. Works for Spotify, YouTube and other players.
+- now_playing {}: find out which song or video is playing or paused, and in which app.
 - close_app {"name": "WhatsApp"}: close an app like clicking its X.
 Files (the user's Desktop, Documents, Downloads, Pictures, Videos, Music):
 - find_files {"query": "ai study planner pdf"}: find files by words in the name; type words like pdf, word, excel, photo narrow it.
@@ -117,7 +118,7 @@ Files (the user's Desktop, Documents, Downloads, Pictures, Videos, Music):
 Routines (a saved list of steps, approved once as a whole):
 - run_routine {"name": "study mode"}: run a saved routine.
 - save_routine {"name": "study mode", "steps": [{"tool": "close_app", "args": {"name": "WhatsApp"}}, {"tool": "open_app", "args": {"name": "Notepad"}}]}
-  Allowed step tools: open_app, open_url, close_app, media, open_file, list_folder, read_file, screenshot.
+  Allowed step tools: open_app, open_url, close_app, media, now_playing, open_file, list_folder, read_file, screenshot.
 - delete_routine {"name": "study mode"}.
 Memory tools:
 - remember {"note": "The user calls their mom Amma"}: save a fact the user asks you to remember.
