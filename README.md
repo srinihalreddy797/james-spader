@@ -17,6 +17,9 @@ A local assistant for Windows. It can read files and run PowerShell, but **every
 - Take a screenshot and look at it (needs a vision model such as `gemma3:12b`)
 - Read files, list folders, run PowerShell
 
+- Remember things you tell it ("remember I call my mom Amma") in `memory.json`, and forget them on request
+- Follow up on the last few messages ("send that to Rahul too")
+
 Each of these shows an Allow / Deny card first. Typed text and app names reach PowerShell as data, never as code.
 
 ## Setup (Windows)
@@ -31,7 +34,12 @@ Each of these shows an Allow / Deny card first. Typed text and app names reach P
 
 3. Open http://127.0.0.1:7878 in Chrome or Edge. Type, or use the mic button.
 
-To use a different model: `$env:ULTRON_MODEL = "qwen2.5-coder:14b"` before `npm start`.
+Short commands like "open chrome" use the fast model `gemma3:4b` if it is installed
+(`ollama pull gemma3:4b`); everything else uses `gemma3:12b`. Change them with `$env:ULTRON_MODEL` and
+`$env:ULTRON_FAST_MODEL` before `npm start`, or set `$env:ULTRON_FAST_MODEL = "off"` to always use the big model.
+Replies where the model invents a tool result are rejected and asked again, so you never see them.
+
+See [ROADMAP.md](ROADMAP.md) for what's next.
 
 ## Limits
 

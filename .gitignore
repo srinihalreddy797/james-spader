@@ -8,3 +8,4 @@ __pycache__/
 contacts.json
 logs/
 voice/ultron.ico
+memory.json

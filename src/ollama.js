@@ -9,23 +9,61 @@ export function assertLocalHost(host) {
   return url.origin;
 }
 
-export function makeOllama({ model = 'gemma3:12b', host = DEFAULT_HOST, fetchImpl = fetch, timeoutMs = 180_000 } = {}) {
+// system: the instructions, or a function returning them (so saved memory is always current).
+export function makeOllama({ model = 'gemma3:12b', host = DEFAULT_HOST, fetchImpl = fetch, timeoutMs = 180_000, system = SYSTEM_PROMPT } = {}) {
   const origin = assertLocalHost(host);
   return async function askModel(messages) {
+    const instructions = typeof system === 'function' ? await system() : system;
     const res = await fetchImpl(`${origin}/api/chat`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         model,
         stream: false,
-        messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...onlyLatestImage(messages)],
+        messages: [{ role: 'system', content: instructions }, ...onlyLatestImage(messages)],
       }),
       // A model that hangs (for example while loading) must not block the chat forever.
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!res.ok) throw new Error(`Ollama returned HTTP ${res.status}`);
+    if (!res.ok) {
+      const err = new Error(`Ollama returned HTTP ${res.status} for ${model}`);
+      err.status = res.status;
+      throw err;
+    }
     const data = await res.json();
     return data.message?.content ?? '';
+  };
+}
+
+// Short, everyday commands ("open chrome", "pause the music") need no deep thinking, so they go
+// to a small fast model. Everything else, any retry after a rejected reply, and any turn that
+// involves a screenshot go to the big model. If the small model is missing, it is skipped.
+const SIMPLE = /^(please\s+)?(open|launch|start|close|quit|exit|play|pause|resume|stop|next|previous|skip|mute|unmute|volume|turn|go to)\b/i;
+
+export function isSimpleCommand(text) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+  return words.length > 0 && words.length <= 8 && SIMPLE.test(String(text).trim());
+}
+
+export function makeRouter({ fast, smart, onChoose = () => {} }) {
+  let fastAvailable = Boolean(fast);
+  return async function askModel(messages, { retry = false } = {}) {
+    const lastUser = [...messages].reverse().find(m => m.role === 'user' && !/^(TOOL RESULT|REJECTED):/.test(m.content));
+    const hasImage = messages.some(m => m.images?.length);
+    const turnStart = lastUser ? messages.lastIndexOf(lastUser) : 0;
+    const retriedThisTurn = messages.slice(turnStart).some(m => m.role === 'user' && m.content.startsWith('REJECTED:'));
+    const useFast = fastAvailable && !retry && !retriedThisTurn && !hasImage && isSimpleCommand(lastUser?.content);
+    if (useFast) {
+      try {
+        onChoose('fast');
+        return await fast(messages);
+      } catch (err) {
+        if (err.status === 404) fastAvailable = false;  // the small model is not installed
+        // any other failure: fall through to the big model for this step
+      }
+    }
+    onChoose('smart');
+    return smart(messages);
   };
 }
 
@@ -68,5 +106,9 @@ File and system tools:
 - read_file {"path": "relative/path.txt"}: read a text file in the allowed folder. Only use a file name you have seen in a list.
 - run_powershell {"command": "..."}: run a PowerShell command. The user must approve it first.
   Example, for free space on C:: {"tool": "run_powershell", "args": {"command": "Get-PSDrive C"}}
-Tool results arrive as "TOOL RESULT: ...". If the user denies an action, do not retry it; explain instead.
+Memory tools:
+- remember {"note": "The user calls their mom Amma"}: save a fact the user asks you to remember.
+- forget {"note": "words from the note"}: delete a saved note the user asks you to forget.
+Use earlier messages in this conversation for follow-ups like "send that to Rahul too".
+Tool results arrive as "TOOL RESULT: ...". Never write "TOOL RESULT" yourself, and never put two steps in one reply. If the user denies an action, do not retry it; explain instead.
 Only state facts that appear in a TOOL RESULT. Never guess a number, file name or output. If a result is empty or has an error, say so and do not fill in an answer.`;

@@ -4,8 +4,9 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runTurn } from './agent.js';
-import { makeOllama } from './ollama.js';
+import { runTurn, trimHistory } from './agent.js';
+import { makeOllama, makeRouter, SYSTEM_PROMPT } from './ollama.js';
+import { makeMemory } from './memory.js';
 import { makeFileTools, makePowerShellTool } from './tools.js';
 import { makeDesktopTools } from './desktop.js';
 import { makeWhatsAppTools } from './whatsapp.js';
@@ -16,9 +17,11 @@ const LOCAL_HOST = /^(127\.0\.0\.1|localhost)(:\d+)?$/;
 const LOCAL_ORIGIN = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/;
 const VOICE_URL = 'http://127.0.0.1:7879/';
 
-export function createApp({ askModel, root = process.cwd() }) {
+const PROJECT = path.join(here, '..');
+
+export function createApp({ askModel, root = process.cwd(), memory = makeMemory({ file: path.join(PROJECT, 'memory.json') }) }) {
   const tools = { ...makeFileTools({ root }), ...makePowerShellTool(), ...makeDesktopTools(),
-    ...makeWhatsAppTools({ contactsFile: path.join(here, '..', 'contacts.json') }) };
+    ...makeWhatsAppTools({ contactsFile: path.join(PROJECT, 'contacts.json') }), ...memory.tools };
   const sessions = new Map();   // id -> { history, events, busy, waiting: Map(approvalId -> resolve) }
 
   const send = (res, status, body, type = 'application/json; charset=utf-8') => {
@@ -37,7 +40,8 @@ export function createApp({ askModel, root = process.cwd() }) {
     const log = event => session.events.push(event);
     runTurn({
       userText: text,
-      history: session.history,
+      // Recent conversation, so follow-ups like "send that to Rahul too" make sense.
+      history: trimHistory(session.history),
       askModel,
       tools,
       approve: request => new Promise(resolve => {
@@ -126,7 +130,15 @@ export function createApp({ askModel, root = process.cwd() }) {
 // Start the real server only when this file is run directly, not when a test imports it.
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.ULTRON_PORT || 7878);
-  const askModel = makeOllama({ model: process.env.ULTRON_MODEL || 'gemma3:12b' });
-  const { server } = createApp({ askModel, root: process.env.ULTRON_ROOT || process.cwd() });
+  const memory = makeMemory({ file: path.join(PROJECT, 'memory.json') });
+  const system = async () => SYSTEM_PROMPT + await memory.promptBlock();
+  const smartModel = process.env.ULTRON_MODEL || 'gemma3:12b';
+  const fastModel = process.env.ULTRON_FAST_MODEL || 'gemma3:4b';  // set to "off" to always use the big model
+  const askModel = makeRouter({
+    smart: makeOllama({ model: smartModel, system }),
+    fast: fastModel === 'off' ? null : makeOllama({ model: fastModel, system }),
+    onChoose: which => console.log(`[model] ${which === 'fast' ? fastModel : smartModel}`),
+  });
+  const { server } = createApp({ askModel, root: process.env.ULTRON_ROOT || process.cwd(), memory });
   server.listen(port, '127.0.0.1', () => console.log(`Listening on http://127.0.0.1:${port}`));
 }
