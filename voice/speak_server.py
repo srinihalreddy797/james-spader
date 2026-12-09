@@ -19,6 +19,8 @@ SAMPLE = os.path.join(HERE, "sample.wav")
 PORT = 7879
 MAX_CHARS = 1000
 RATE = 24000  # XTTS output sample rate
+# Speaking pace: 1.0 is the model's normal pace, higher is faster. A request can pass its own "speed".
+DEFAULT_SPEED = float(os.environ.get("ULTRON_VOICE_SPEED", "1.2"))
 
 if not os.path.exists(SAMPLE):
     raise SystemExit(f"Voice sample not found: {SAMPLE}")
@@ -57,14 +59,20 @@ class Handler(BaseHTTPRequestHandler):
         if not text:
             return self._reply(400, b"no text", "text/plain")
 
+        try:
+            speed = float(body.get("speed", DEFAULT_SPEED))
+        except (TypeError, ValueError):
+            speed = DEFAULT_SPEED
+        speed = min(1.8, max(0.7, speed))
+
         started = time.time()
         with torch.inference_mode():
-            out = model.inference(text, "en", gpt_cond_latent, speaker_embedding)
+            out = model.inference(text, "en", gpt_cond_latent, speaker_embedding, speed=speed)
         wav = out["wav"]
         if torch.is_tensor(wav):
             wav = wav.cpu().numpy()
         data = to_wav_bytes(wav)
-        print(f"{len(text):4d} chars -> {len(wav) / RATE:.1f}s of speech in {time.time() - started:.1f}s", flush=True)
+        print(f"{len(text):4d} chars at speed {speed:.2f} -> {len(wav) / RATE:.1f}s of speech in {time.time() - started:.1f}s", flush=True)
         self._reply(200, data, "audio/wav")
 
     def _reply(self, status, data, kind):

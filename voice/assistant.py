@@ -55,8 +55,11 @@ def http(method, url, body=None, timeout=200):
 
 # ---------- Speaking ----------
 
+SPEED = float(os.environ.get("ULTRON_VOICE_SPEED", "1.2"))
+
+
 def voice_wav(text):
-    status, data = http("POST", VOICE, {"text": text}, timeout=120)
+    status, data = http("POST", VOICE, {"text": text, "speed": SPEED}, timeout=120)
     return data if status == 200 else None
 
 

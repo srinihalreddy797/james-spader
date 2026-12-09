@@ -92,14 +92,15 @@ export function createApp({ askModel, root = process.cwd(), memory = makeMemory(
 
       // Spoken reply in the user's own voice, produced by the local voice server (voice/speak_server.py).
       if (req.method === 'POST' && url.pathname === '/api/speak') {
-        const { text } = await readBody(req);
+        const { text, speed } = await readBody(req);
         if (typeof text !== 'string' || !text.trim()) return send(res, 400, { error: 'no text' });
+        const voiceBody = Number.isFinite(speed) ? { text, speed } : { text };
         let upstream;
         try {
           upstream = await fetch(VOICE_URL, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ text }),
+            body: JSON.stringify(voiceBody),
             signal: AbortSignal.timeout(120_000),
           });
         } catch {
