@@ -9,6 +9,7 @@ import { makeOllama, makeRouter, SYSTEM_PROMPT } from './ollama.js';
 import { makeMemory } from './memory.js';
 import { makeMediaTools, makeFileFinderTools } from './pc.js';
 import { makeRoutines } from './routines.js';
+import { makeYouTubeTools } from './youtube.js';
 import { makeFileTools, makePowerShellTool } from './tools.js';
 import { makeDesktopTools } from './desktop.js';
 import { makeWhatsAppTools } from './whatsapp.js';
@@ -33,7 +34,7 @@ export function createApp({
   const routines = makeRoutines({ file: routinesFile, getTools: () => tools });
   Object.assign(tools, makeFileTools({ root }), makePowerShellTool(), makeDesktopTools(),
     makeWhatsAppTools({ contactsFile: path.join(PROJECT, 'contacts.json') }), memory.tools,
-    makeMediaTools(), makeFileFinderTools(searchRoots ? { roots: searchRoots } : {}), routines.tools, extraTools);
+    makeMediaTools(), makeYouTubeTools(), makeFileFinderTools(searchRoots ? { roots: searchRoots } : {}), routines.tools, extraTools);
   const sessions = new Map();   // id -> { history, events, busy, waiting: Map(approvalId -> resolve) }
 
   const send = (res, status, body, type = 'application/json; charset=utf-8') => {

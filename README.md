@@ -17,7 +17,8 @@ A local assistant for Windows. It can read files and run PowerShell, but **every
 - Take a screenshot and look at it (needs a vision model such as `gemma3:12b`)
 - Read files, list folders, run PowerShell
 
-- Control media and volume ("pause", "next song", "volume 30"), and close apps
+- Control media and volume ("pause", "play", "next song", "volume 30", "what's playing?"), and close apps
+- Play music on YouTube ("play Arijit Singh songs"): the top video, then a YouTube Mix of similar songs
 - Find and open your files ("open the AI study planner PDF") from Desktop, Documents, Downloads, Pictures, Videos and Music
 - Run routines you save ("study mode"): one approval for all the listed steps, kept in `routines.json`
 - Remember things you tell it ("remember I call my mom Amma") in `memory.json`, and forget them on request
