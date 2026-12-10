@@ -17,15 +17,21 @@ unless a feature below says so and you turn it on.
 - [x] Find and open files: "open the AI study planner PDF" (programs and scripts are never opened)
 - [x] Routines in `routines.json`: "study mode" runs its steps after one approval that lists them all
 
-## Phase 3: messages
+## Phase 3: messages (done, testing on Windows)
 
-- [ ] Read new WhatsApp messages aloud from chosen contacts (needs message previews in Windows notifications)
-- [ ] "What did I miss?" summary
-- [ ] Voice replies, with the usual "approve" step
+- [x] Read new WhatsApp messages aloud from chosen contacts (from Windows' own notification list)
+- [x] "What did I miss?" from recent WhatsApp notifications
+- [x] Voice replies: "reply: on my way" answers the last person read out, with the usual approvals
+- [x] Pause, resume and quiet hours for reading messages
 
-## Phase 4: daily helpers
+## Phase 4: daily helpers (done, testing on Windows)
 
-- [ ] Reminders and timers, spoken when due (needs Ultron running in the background)
-- [ ] Morning brief: time, messages, and optionally weather and calendar
+- [x] Reminders and timers, said aloud and shown as a Windows notification; missed ones said at start
+- [x] Morning brief: date, today's reminders, messages from your contacts since the last brief
+- [x] Weather in the brief, opt-in by city (Open-Meteo; only the city name is sent)
+- [ ] Calendar: not included, because Google or Outlook calendars need an account sign-in
 
-Open decision: weather and calendar need the internet. Planned as opt-in only.
+## Ideas for later
+
+- Skip the approval card for harmless actions (pause, volume, what's playing), if you want that
+- Telugu or Hindi voice commands

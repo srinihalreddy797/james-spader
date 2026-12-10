@@ -221,6 +221,33 @@ def hotkey_loop(events):
 presses = queue.Queue()
 stop = threading.Event()
 
+# New messages and reminders from the chat server, to be said between commands.
+announcements = queue.Queue()
+ANNOUNCE = os.environ.get("ULTRON_ANNOUNCE", "on") != "off"
+
+
+def announcement_loop():
+    """Polls /api/announcements and queues new items. Starts from 'now', so nothing old is replayed."""
+    start = None
+    while not stop.is_set():
+        url = f"{CHAT}/api/announcements" + ("" if start is None else f"?from={start}")
+        status, body = http("GET", url, timeout=10)
+        if status == 200:
+            data = json.loads(body)
+            if start is not None:
+                for item in data["items"]:
+                    announcements.put(item)
+            start = data["next"]
+        time.sleep(3)
+
+
+def say_announcements():
+    while not announcements.empty():
+        item = announcements.get_nowait()
+        if item.get("kind") == "reminder":
+            beep(True)
+        speak(item["text"])
+
 
 def main():
     global stt
@@ -235,6 +262,9 @@ def main():
     if not presses.empty() and presses.get() == "taken":
         raise SystemExit(f"Ctrl+Alt+{HOTKEY} is already used by another app. Set ULTRON_HOTKEY to another key.")
 
+    if ANNOUNCE:
+        threading.Thread(target=announcement_loop, daemon=True).start()
+
     print(f"Ready. Press Ctrl+Alt+{HOTKEY} in any window and speak. Ctrl+C here to quit.", flush=True)
     speak("Ready.")
     while not stop.is_set():
@@ -243,6 +273,11 @@ def main():
             if presses.get(timeout=0.5) != "hotkey":
                 continue
         except queue.Empty:
+            # Between commands is the only time announcements are spoken: never while listening.
+            try:
+                say_announcements()
+            except Exception as err:
+                print("Announcement error:", err, flush=True)
             continue
         try:
             handle_command()

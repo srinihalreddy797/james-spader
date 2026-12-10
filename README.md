@@ -21,6 +21,10 @@ A local assistant for Windows. It can read files and run PowerShell, but **every
 - Play music on YouTube ("play Arijit Singh songs"): the top video, then a YouTube Mix of similar songs
 - Find and open your files ("open the AI study planner PDF") from Desktop, Documents, Downloads, Pictures, Videos and Music
 - Run routines you save ("study mode"): one approval for all the listed steps, kept in `routines.json`
+- Read new WhatsApp messages aloud from people you choose ("read Rahul's messages aloud"), answer
+  "what did I miss?", and reply by voice ("reply: on my way"). Pause, resume, and quiet hours (23:00 to 07:00 by default)
+- Reminders and timers ("remind me at 6 pm to call Mom", "set a 10 minute timer"), said aloud and shown as a Windows notification
+- A morning brief ("good morning"): date, reminders, messages since the last brief, and weather if you tell it your city
 - Remember things you tell it ("remember I call my mom Amma") in `memory.json`, and forget them on request
 - Follow up on the last few messages ("send that to Rahul too")
 
@@ -77,3 +81,14 @@ It puts an **Ultron** icon on your Desktop and starts Ultron when you sign in to
 (add `-NoAutoStart` to skip that, or `-Remove` to undo). Ultron then runs in the background with an
 icon next to the clock: click it to talk, or right-click for the chat page, logs, and Quit.
 Logs are in the `logs` folder.
+
+## Messages, reminders and the brief: what they need
+
+- **Messages** are read from Windows' own notification list, so WhatsApp Desktop must be signed in with
+  notifications on and **message previews shown**. Messages you dismissed, or from muted chats, aren't seen.
+  Ultron only reads that list; it never changes it.
+- **Reminders** only fire while the chat server (`npm start`) is running. Ones that came due while it was off
+  are said when it starts again, if they're less than a day old.
+- New messages and reminders are spoken by the chat page (untick "Announce…" there) or by the voice assistant
+  (`$env:ULTRON_ANNOUNCE = "off"` to stop it). Use one or the other, so nothing is said twice.
+- Settings live in `settings.json` and reminders in `reminders.json`. Neither is pushed to GitHub.

@@ -10,6 +10,12 @@ import { makeMemory } from './memory.js';
 import { makeMediaTools, makeFileFinderTools } from './pc.js';
 import { makeRoutines } from './routines.js';
 import { makeYouTubeTools } from './youtube.js';
+import { makeSettings } from './settings.js';
+import { makeAnnouncer } from './announcer.js';
+import { makeMessages } from './messages.js';
+import { makeReminders } from './reminders.js';
+import { makeBrief } from './brief.js';
+import { readNotifications, defaultDbPath } from './notifications.js';
 import { makeFileTools, makePowerShellTool } from './tools.js';
 import { makeDesktopTools } from './desktop.js';
 import { makeWhatsAppTools } from './whatsapp.js';
@@ -29,12 +35,25 @@ export function createApp({
   routinesFile = path.join(PROJECT, 'routines.json'),
   searchRoots,
   extraTools = {},
+  settingsFile = path.join(PROJECT, 'settings.json'),
+  remindersFile = path.join(PROJECT, 'reminders.json'),
+  notificationsDb = defaultDbPath(),
+  readNotes = readNotifications,
+  fetchImpl = fetch,
+  ps,
+  log = () => {},
 }) {
   const tools = {};
   const routines = makeRoutines({ file: routinesFile, getTools: () => tools });
+  const settings = makeSettings({ file: settingsFile });
+  const announcer = makeAnnouncer();
+  const messages = makeMessages({ settings, announcer, dbPath: notificationsDb, read: readNotes, log });
+  const reminders = makeReminders({ file: remindersFile, announcer, log, ...(ps ? { ps } : {}) });
+  const brief = makeBrief({ settings, reminders, dbPath: notificationsDb, read: readNotes, fetchImpl });
   Object.assign(tools, makeFileTools({ root }), makePowerShellTool(), makeDesktopTools(),
     makeWhatsAppTools({ contactsFile: path.join(PROJECT, 'contacts.json') }), memory.tools,
-    makeMediaTools(), makeYouTubeTools(), makeFileFinderTools(searchRoots ? { roots: searchRoots } : {}), routines.tools, extraTools);
+    makeMediaTools(), makeYouTubeTools(), makeFileFinderTools(searchRoots ? { roots: searchRoots } : {}), routines.tools,
+    messages.tools, reminders.tools, brief, extraTools);
   const sessions = new Map();   // id -> { history, events, busy, waiting: Map(approvalId -> resolve) }
 
   const send = (res, status, body, type = 'application/json; charset=utf-8') => {
@@ -103,6 +122,12 @@ export function createApp({
         return send(res, 200, { events: session.events.slice(from), next: session.events.length, busy: session.busy });
       }
 
+      // Things to say without being asked (new messages, reminders). ?from=N returns items from N on.
+      if (req.method === 'GET' && url.pathname === '/api/announcements') {
+        const from = url.searchParams.has('from') ? Number(url.searchParams.get('from')) : undefined;
+        return send(res, 200, announcer.since(from));
+      }
+
       // Spoken reply in the user's own voice, produced by the local voice server (voice/speak_server.py).
       if (req.method === 'POST' && url.pathname === '/api/speak') {
         const { text, speed } = await readBody(req);
@@ -141,15 +166,15 @@ export function createApp({
     }
   });
 
-  return { server, tools, routines };
+  return { server, tools, routines, memory, settings, announcer, messages, reminders };
 }
 
 // Start the real server only when this file is run directly, not when a test imports it.
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.ULTRON_PORT || 7878);
-  const memory = makeMemory({ file: path.join(PROJECT, 'memory.json') });
-  const routines = makeRoutines({ file: path.join(PROJECT, 'routines.json'), getTools: () => ({}) });  // names only
-  const system = async () => SYSTEM_PROMPT + await memory.promptBlock() + await routines.promptBlock();
+  let app;
+  const system = async () => SYSTEM_PROMPT + await app.memory.promptBlock() + await app.routines.promptBlock()
+    + await app.messages.promptBlock() + `\nIt is now ${new Date().toLocaleString()}.`;
   const smartModel = process.env.ULTRON_MODEL || 'gemma3:12b';
   const fastModel = process.env.ULTRON_FAST_MODEL || 'gemma3:4b';  // set to "off" to always use the big model
   const askModel = makeRouter({
@@ -157,6 +182,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     fast: fastModel === 'off' ? null : makeOllama({ model: fastModel, system }),
     onChoose: which => console.log(`[model] ${which === 'fast' ? fastModel : smartModel}`),
   });
-  const { server } = createApp({ askModel, root: process.env.ULTRON_ROOT || process.cwd(), memory });
-  server.listen(port, '127.0.0.1', () => console.log(`Listening on http://127.0.0.1:${port}`));
+  app = createApp({ askModel, root: process.env.ULTRON_ROOT || process.cwd(), log: console.log });
+  app.messages.start();
+  app.reminders.start();
+  app.server.listen(port, '127.0.0.1', () => console.log(`Listening on http://127.0.0.1:${port}`));
 }

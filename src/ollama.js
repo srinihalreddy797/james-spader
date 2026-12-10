@@ -120,8 +120,21 @@ Files (the user's Desktop, Documents, Downloads, Pictures, Videos, Music):
 Routines (a saved list of steps, approved once as a whole):
 - run_routine {"name": "study mode"}: run a saved routine.
 - save_routine {"name": "study mode", "steps": [{"tool": "close_app", "args": {"name": "WhatsApp"}}, {"tool": "open_app", "args": {"name": "Notepad"}}]}
-  Allowed step tools: open_app, open_url, close_app, media, now_playing, play_youtube, open_file, list_folder, read_file, screenshot.
+  Allowed step tools: open_app, open_url, close_app, media, now_playing, play_youtube, list_reminders, morning_brief, pause_reading, resume_reading, open_file, list_folder, read_file, screenshot.
 - delete_routine {"name": "study mode"}.
+Messages (WhatsApp, read from Windows notifications):
+- recent_messages {"hours": 12, "from": "Rahul"}: for "what did I miss?" or "what did Rahul say?". "from" is optional. Summarise briefly.
+- set_read_aloud {"add": ["Rahul"]}: read new messages from these people aloud. Also "remove": [...], "everyone": true/false,
+  "full_text": false to only say who wrote.
+- pause_reading {"minutes": 30} (no minutes = until resumed), resume_reading {}, set_quiet_hours {"from": "23:00", "to": "07:00"} or {"off": true}.
+- To reply to a message, use whatsapp_open_chat with the sender's name (or group name), then whatsapp_send.
+Reminders and timers:
+- set_reminder {"text": "call Mom", "at": "6:30 pm"}: "at" can be "18:30", "6 pm", "tomorrow 9am" or "2026-12-11 09:00".
+  For timers use "in_minutes": {"text": "10 minute timer is done", "in_minutes": 10}.
+- list_reminders {}, cancel_reminder {"text": "words from the reminder"}.
+Morning brief:
+- morning_brief {}: for "good morning" or "brief me". Then say it as a short spoken brief.
+- set_weather_city {"city": "Hyderabad"}: turn on weather in the brief ({"city": null} turns it off).
 Memory tools:
 - remember {"note": "The user calls their mom Amma"}: save a fact the user asks you to remember.
 - forget {"note": "words from the note"}: delete a saved note the user asks you to forget.
